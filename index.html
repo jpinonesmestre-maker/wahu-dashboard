@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wahu — Cotizaciones en Tiempo Real</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#f5f5f2;--surface:#fff;--surface2:#f1efe8;
+  --border:rgba(0,0,0,0.10);--text:#1a1a1a;--text2:#5f5e5a;--text3:#888780;
+  --r:12px;--rs:8px;
+  --green:#1D9E75;--green-bg:#EAF3DE;--green-dark:#27500A;--green-mid:#3B6D11;
+  --amber:#EF9F27;--amber-bg:#FAEEDA;--amber-dark:#633806;--amber-mid:#854F0B;
+  --red:#E24B4A;--red-bg:#FCEBEB;--red-dark:#791F1F;--red-mid:#A32D2D;
+  --blue:#378ADD;--blue-bg:#E6F1FB;--blue-dark:#0C447C;--blue-mid:#185FA5;
+  --purple-bg:#EEEDFE;--purple-dark:#3C3489;--purple-mid:#534AB7;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+/* Header */
+.header{background:var(--surface);border-bottom:0.5px solid var(--border);padding:.875rem 1.5rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+.header h1{font-size:16px;font-weight:600;}
+.header p{font-size:12px;color:var(--text2);margin-top:1px;}
+.hright{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.badge-live{font-size:11px;font-weight:500;background:var(--green-bg);color:var(--green-dark);padding:3px 10px;border-radius:20px;}
+.last-sync{font-size:11px;color:var(--text3);}
+.sync-btn{font-size:12px;font-weight:500;padding:5px 14px;border-radius:var(--rs);border:.5px solid var(--border);background:transparent;color:var(--text);cursor:pointer;}
+.sync-btn:hover{background:var(--surface2);}
+.sync-btn:disabled{opacity:.5;cursor:default;}
+
+/* Content */
+.content{padding:1.25rem 1.5rem;max-width:1400px;margin:0 auto;}
+
+/* Config */
+.config{background:var(--surface);border:.5px solid var(--border);border-radius:var(--r);padding:1rem 1.25rem;margin-bottom:1.25rem;}
+.config label{font-size:12px;color:var(--text2);display:block;margin-bottom:4px;}
+.config-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;}
+.config input{width:100%;font-size:13px;padding:7px 10px;border:.5px solid rgba(0,0,0,0.2);border-radius:var(--rs);background:var(--surface2);color:var(--text);}
+.config input:focus{outline:none;border-color:var(--blue);}
+.load-btn{font-size:13px;font-weight:500;padding:8px 18px;border-radius:var(--rs);border:none;background:var(--blue);color:#fff;cursor:pointer;white-space:nowrap;}
+.load-btn:hover{background:var(--blue-dark);}
+.config-hint{font-size:11px;color:var(--text3);margin-top:6px;line-height:1.6;}
+
+/* Section label */
+.slabel{font-size:11px;font-weight:600;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin:1.25rem 0 .6rem;}
+
+/* Month/period selector */
+.period-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:1rem;align-items:center;}
+.period-btn{font-size:12px;font-weight:500;padding:4px 12px;border-radius:20px;border:.5px solid var(--border);background:var(--surface);color:var(--text2);cursor:pointer;}
+.period-btn.active{background:#1a1a1a;color:#fff;border-color:#1a1a1a;}
+.period-btn:hover:not(.active){background:var(--surface2);}
+.period-sep{width:.5px;height:20px;background:var(--border);margin:0 4px;}
+
+/* KPI grid */
+.kpi-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:1rem;}
+.kpi{border-radius:var(--rs);padding:12px 14px;}
+.kpi .kl{font-size:11px;font-weight:500;margin:0 0 3px;}
+.kpi .kv{font-size:20px;font-weight:600;margin:0;}
+.kpi .ks{font-size:11px;margin:2px 0 0;}
+.kpi-green{background:var(--green-bg);} .kpi-green .kl,.kpi-green .ks{color:var(--green-mid);} .kpi-green .kv{color:var(--green-dark);}
+.kpi-red{background:var(--red-bg);}     .kpi-red .kl,.kpi-red .ks{color:var(--red-mid);}   .kpi-red .kv{color:var(--red-dark);}
+.kpi-blue{background:var(--blue-bg);}   .kpi-blue .kl,.kpi-blue .ks{color:var(--blue-mid);} .kpi-blue .kv{color:var(--blue-dark);}
+.kpi-amber{background:var(--amber-bg);}  .kpi-amber .kl,.kpi-amber .ks{color:var(--amber-mid);}.kpi-amber .kv{color:var(--amber-dark);}
+.kpi-neutral{background:var(--surface2);} .kpi-neutral .kl,.kpi-neutral .ks{color:var(--text2);} .kpi-neutral .kv{color:var(--text);}
+.kpi-purple{background:var(--purple-bg);} .kpi-purple .kl,.kpi-purple .ks{color:var(--purple-mid);} .kpi-purple .kv{color:var(--purple-dark);}
+
+/* Projection bar */
+.proj-card{background:var(--surface);border:.5px solid var(--border);border-radius:var(--r);padding:1rem 1.25rem;margin-bottom:1rem;}
+.proj-title{font-size:13px;font-weight:600;margin:0 0 12px;}
+.proj-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
+.proj-item{}
+.proj-label{font-size:12px;color:var(--text2);margin:0 0 6px;}
+.proj-bar-wrap{background:var(--surface2);border-radius:4px;height:8px;margin-bottom:6px;overflow:hidden;}
+.proj-bar{height:8px;border-radius:4px;transition:width .4s;}
+.proj-nums{display:flex;justify-content:space-between;font-size:12px;}
+.proj-curr{font-weight:500;color:var(--text);}
+.proj-est{color:var(--text2);}
+
+/* Ratios strip */
+.ratios-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:1rem;}
+.ratio-card{background:var(--surface);border:.5px solid var(--border);border-radius:var(--r);padding:.875rem 1rem;}
+.ratio-top{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px;}
+.ratio-name{font-size:12px;color:var(--text2);}
+.ratio-pct{font-size:22px;font-weight:600;}
+.ratio-ok .ratio-pct{color:var(--green-dark);}
+.ratio-warn .ratio-pct{color:var(--amber-dark);}
+.ratio-bad .ratio-pct{color:var(--red-dark);}
+.ratio-bar-wrap{background:var(--surface2);border-radius:4px;height:5px;overflow:hidden;}
+.ratio-bar{height:5px;border-radius:4px;}
+.ratio-ok .ratio-bar{background:var(--green);}
+.ratio-warn .ratio-bar{background:var(--amber);}
+.ratio-bad .ratio-bar{background:var(--red);}
+.ratio-goal{font-size:11px;margin-top:4px;}
+.ratio-ok .ratio-goal{color:var(--green-mid);}
+.ratio-warn .ratio-goal{color:var(--amber-mid);}
+.ratio-bad .ratio-goal{color:var(--red-mid);}
+
+/* Charts row */
+.charts-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:1rem;}
+.chart-wrap{background:var(--surface);border:.5px solid var(--border);border-radius:var(--r);padding:1rem 1.25rem;}
+.chart-title{font-size:13px;font-weight:600;margin:0 0 2px;}
+.chart-sub{font-size:12px;color:var(--text2);margin:0 0 .75rem;}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;font-size:12px;color:var(--text2);}
+.ld{width:10px;height:10px;border-radius:2px;display:inline-block;margin-right:3px;vertical-align:middle;}
+
+/* Status breakdown */
+.status-grid{background:var(--surface);border:.5px solid var(--border);border-radius:var(--r);padding:1rem 1.25rem;margin-bottom:1rem;}
+.status-title{font-size:13px;font-weight:600;margin:0 0 12px;}
+.status-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:.5px solid var(--border);}
+.status-row:last-child{border-bottom:none;}
+.status-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+.status-name{font-size:13px;color:var(--text);min-width:200px;}
+.status-bar-wrap{flex:1;background:var(--surface2);border-radius:3px;height:6px;overflow:hidden;}
+.status-bar{height:6px;border-radius:3px;}
+.status-count{font-size:13px;font-weight:500;min-width:40px;text-align:right;}
+.status-pct{font-size:12px;color:var(--text3);min-width:40px;text-align:right;}
+
+/* Day table */
+.table-wrap{background:var(--surface);border:.5px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:1rem;}
+.table-header{padding:.875rem 1.25rem;border-bottom:.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+.table-header h3{font-size:13px;font-weight:600;}
+.search-input{font-size:12px;padding:5px 10px;border:.5px solid var(--border);border-radius:var(--rs);background:var(--surface2);color:var(--text);width:180px;}
+.search-input:focus{outline:none;border-color:var(--blue);}
+.tbl-scroll{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:12px;}
+thead th{padding:8px 12px;text-align:left;font-size:11px;font-weight:600;color:var(--text3);letter-spacing:.05em;text-transform:uppercase;border-bottom:.5px solid var(--border);white-space:nowrap;background:var(--surface2);}
+tbody tr{border-bottom:.5px solid var(--border);}
+tbody tr:last-child{border-bottom:none;}
+tbody tr:hover{background:var(--surface2);}
+tbody td{padding:8px 12px;color:var(--text);white-space:nowrap;}
+.td-date{color:var(--text2);font-size:11px;}
+.td-day{font-weight:500;}
+.td-num{font-weight:500;text-align:right;}
+.pill{display:inline-block;font-size:10px;font-weight:500;padding:2px 7px;border-radius:20px;}
+.pill-green{background:var(--green-bg);color:var(--green-dark);}
+.pill-red{background:var(--red-bg);color:var(--red-dark);}
+.pill-amber{background:var(--amber-bg);color:var(--amber-dark);}
+.pill-blue{background:var(--blue-bg);color:var(--blue-dark);}
+.pill-neutral{background:var(--surface2);color:var(--text2);}
+
+/* Alert banner */
+.alert{border-radius:var(--rs);padding:10px 14px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start;}
+.alert-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:3px;}
+.alert-body .at{font-size:13px;font-weight:500;margin:0 0 2px;}
+.alert-body .ab{font-size:12px;margin:0;line-height:1.5;}
+.alert-red{background:var(--red-bg);} .alert-red .alert-dot{background:var(--red);} .alert-red .at{color:var(--red-dark);} .alert-red .ab{color:var(--red-mid);}
+.alert-amber{background:var(--amber-bg);} .alert-amber .alert-dot{background:var(--amber);} .alert-amber .at{color:var(--amber-dark);} .alert-amber .ab{color:var(--amber-mid);}
+.alert-green{background:var(--green-bg);} .alert-green .alert-dot{background:var(--green);} .alert-green .at{color:var(--green-dark);} .alert-green .ab{color:var(--green-mid);}
+
+/* State boxes */
+.state-box{background:var(--surface);border:.5px solid var(--border);border-radius:var(--r);padding:3rem;text-align:center;color:var(--text2);font-size:14px;}
+.state-box.error{border-color:#F09595;background:var(--red-bg);color:var(--red-dark);}
+
+/* Footer */
+.footer{text-align:center;font-size:11px;color:var(--text3);padding:1.5rem;}
+
+@media(max-width:768px){
+  .content{padding:1rem;}
+  .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .ratios-strip,.charts-row,.proj-grid{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>Wahu — Cotizaciones en tiempo real</h1>
+    <p id="headerSub">Conecta tu Google Sheet para ver los datos</p>
+  </div>
+  <div class="hright">
+    <span class="badge-live">En vivo</span>
+    <span class="last-sync" id="lastSync">—</span>
+    <button class="sync-btn" id="syncBtn" onclick="loadSheet()">↻ Sincronizar</button>
+  </div>
+</div>
+
+<div class="content">
+
+  <div class="config" id="configBox">
+    <label>URL del Google Sheet publicado como CSV (pestaña: wahu vw_cotizacioes_bi import)</label>
+    <div class="config-row">
+      <input type="text" id="sheetUrl" placeholder="https://docs.google.com/spreadsheets/d/.../pub?gid=...&single=true&output=csv" value="https://script.google.com/macros/s/AKfycbx7wIdO0GJ8bjHovKkbi3JcSfTtnINI02Atj_rqIPgbgkEge-HJSSyU4H_DNLl5nWfF0Q/exec" />
+      <button class="load-btn" onclick="loadSheet()">Conectar</button>
+    </div>
+    <p class="config-hint">
+  Pega aquí la URL de tu <strong>Google Apps Script</strong> (ver instrucciones abajo). No uses la URL directa de Google Sheets — tiene restricciones de acceso desde navegadores externos.
+  <br><br>
+  <strong>Cómo crear el Apps Script:</strong><br>
+  1. En tu Google Sheet → Extensiones → Apps Script<br>
+  2. Borra el código existente y pega el código que aparece abajo<br>
+  3. Clic en "Implementar" → "Nueva implementación" → tipo "Aplicación web" → acceso "Cualquier usuario" → Implementar<br>
+  4. Autoriza y copia la URL que genera → pégala aquí
+</p>
+<details style="margin-top:10px;">
+  <summary style="font-size:12px;color:#185FA5;cursor:pointer;font-weight:500;">Ver código para Apps Script</summary>
+  <pre style="font-size:11px;background:#f1efe8;padding:12px;border-radius:8px;margin-top:8px;overflow-x:auto;white-space:pre-wrap;line-height:1.5;">function doGet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName('wahu vw_cotizacioes_bi import');
+  const data = sheet.getDataRange().getValues();
+  const csv = data.map(row => row.map(cell => {
+    const s = String(cell).replace(/"/g, '""');
+    return s.includes(',') || s.includes('"') || s.includes('\n') ? '"' + s + '"' : s;
+  }).join(',')).join('\n');
+  return ContentService.createTextOutput(csv)
+    .setMimeType(ContentService.MimeType.TEXT)
+    .setHeaders({'Access-Control-Allow-Origin': '*'});
+}</pre>
+</details>
+  </div>
+
+  <div id="dash" style="display:none;">
+
+    <!-- Period selector -->
+    <div class="period-bar" id="periodBar"></div>
+
+    <!-- Alerts -->
+    <div id="alertsBox"></div>
+
+    <!-- KPIs -->
+    <p class="slabel">Resumen del período</p>
+    <div class="kpi-grid">
+      <div class="kpi kpi-neutral">
+        <p class="kl">Total cotizaciones</p>
+        <p class="kv" id="kTotal">—</p>
+        <p class="ks" id="kTotalSub">—</p>
+      </div>
+      <div class="kpi kpi-green">
+        <p class="kl">Funcionales</p>
+        <p class="kv" id="kFunc">—</p>
+        <p class="ks" id="kFuncSub">—</p>
+      </div>
+      <div class="kpi kpi-red">
+        <p class="kl">Rechazadas</p>
+        <p class="kv" id="kRech">—</p>
+        <p class="ks" id="kRechSub">—</p>
+      </div>
+      <div class="kpi kpi-blue">
+        <p class="kl">Citas agendadas</p>
+        <p class="kv" id="kCitas">—</p>
+        <p class="ks" id="kCitasSub">—</p>
+      </div>
+      <div class="kpi kpi-purple">
+        <p class="kl">Compras cerradas</p>
+        <p class="kv" id="kCompras">—</p>
+        <p class="ks" id="kComprasSub">—</p>
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi kpi-neutral">
+        <p class="kl">Asistieron a cita</p>
+        <p class="kv" id="kAsist">—</p>
+        <p class="ks">llegaron físicamente</p>
+      </div>
+      <div class="kpi kpi-amber">
+        <p class="kl">No show</p>
+        <p class="kv" id="kNoShow">—</p>
+        <p class="ks">confirmaron pero no llegaron</p>
+      </div>
+      <div class="kpi kpi-amber">
+        <p class="kl">Pendiente de cierre</p>
+        <p class="kv" id="kPend">—</p>
+        <p class="ks">recibieron oferta, aún deciden</p>
+      </div>
+      <div class="kpi kpi-green">
+        <p class="kl">Comprado vía campañas</p>
+        <p class="kv" id="kCamp">—</p>
+        <p class="ks">Meta / Google</p>
+      </div>
+      <div class="kpi kpi-purple">
+        <p class="kl">Comprado referido / element</p>
+        <p class="kv" id="kRef">—</p>
+        <p class="ks">referido + element + trade-in</p>
+      </div>
+    </div>
+
+    <!-- Proyección del mes -->
+    <p class="slabel">Proyección del mes en curso</p>
+    <div class="proj-card">
+      <p class="proj-title" id="projTitle">Proyección</p>
+      <div class="proj-grid">
+        <div class="proj-item">
+          <p class="proj-label">Cotizaciones</p>
+          <div class="proj-bar-wrap"><div class="proj-bar" id="pbCot" style="background:#378ADD;"></div></div>
+          <div class="proj-nums"><span class="proj-curr" id="pnCotCurr">—</span><span class="proj-est" id="pnCotEst">—</span></div>
+        </div>
+        <div class="proj-item">
+          <p class="proj-label">Funcionales</p>
+          <div class="proj-bar-wrap"><div class="proj-bar" id="pbFunc" style="background:#1D9E75;"></div></div>
+          <div class="proj-nums"><span class="proj-curr" id="pnFuncCurr">—</span><span class="proj-est" id="pnFuncEst">—</span></div>
+        </div>
+        <div class="proj-item">
+          <p class="proj-label">Compras</p>
+          <div class="proj-bar-wrap"><div class="proj-bar" id="pbComp" style="background:#7F77DD;"></div></div>
+          <div class="proj-nums"><span class="proj-curr" id="pnCompCurr">—</span><span class="proj-est" id="pnCompEst">—</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ratios de conversión -->
+    <p class="slabel">Ratios de conversión · objetivo ≥ 20% en cada fase</p>
+    <div class="ratios-strip">
+      <div class="ratio-card" id="ratioCard1">
+        <div class="ratio-top">
+          <span class="ratio-name">Funcionales / cotizaciones</span>
+          <span class="ratio-pct" id="rPct1">—</span>
+        </div>
+        <div class="ratio-bar-wrap"><div class="ratio-bar" id="rBar1" style="width:0%;"></div></div>
+        <p class="ratio-goal" id="rGoal1">objetivo ≥ 20%</p>
+      </div>
+      <div class="ratio-card" id="ratioCard2">
+        <div class="ratio-top">
+          <span class="ratio-name">Citas / funcionales</span>
+          <span class="ratio-pct" id="rPct2">—</span>
+        </div>
+        <div class="ratio-bar-wrap"><div class="ratio-bar" id="rBar2" style="width:0%;"></div></div>
+        <p class="ratio-goal" id="rGoal2">objetivo ≥ 20%</p>
+      </div>
+      <div class="ratio-card" id="ratioCard3">
+        <div class="ratio-top">
+          <span class="ratio-name">Compras / citas asistidas</span>
+          <span class="ratio-pct" id="rPct3">—</span>
+        </div>
+        <div class="ratio-bar-wrap"><div class="ratio-bar" id="rBar3" style="width:0%;"></div></div>
+        <p class="ratio-goal" id="rGoal3">objetivo ≥ 20%</p>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-row">
+      <div class="chart-wrap">
+        <p class="chart-title">Cotizaciones diarias</p>
+        <p class="chart-sub">Totales, funcionales y rechazadas por día</p>
+        <div class="legend">
+          <span><span class="ld" style="background:#B5D4F4;"></span>Total</span>
+          <span><span class="ld" style="background:#1D9E75;"></span>Funcionales</span>
+          <span><span class="ld" style="background:#E24B4A;"></span>Rechazadas</span>
+        </div>
+        <div style="position:relative;width:100%;height:220px;"><canvas id="cDiario"></canvas></div>
+      </div>
+      <div class="chart-wrap">
+        <p class="chart-title">Ratio de funcionales por día</p>
+        <p class="chart-sub">% funcionales / total · línea objetivo 20%</p>
+        <div style="position:relative;width:100%;height:220px;"><canvas id="cRatio"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Status breakdown -->
+    <div class="status-grid">
+      <p class="status-title">Distribución por estatus</p>
+      <div id="statusRows"></div>
+    </div>
+
+    <!-- Day table -->
+    <div class="table-wrap">
+      <div class="table-header">
+        <h3>Detalle diario</h3>
+        <input type="text" class="search-input" id="tableSearch" placeholder="Buscar fecha o día..." oninput="filterTable()" />
+      </div>
+      <div class="tbl-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Día</th>
+              <th>Fecha</th>
+              <th style="text-align:right;">Total</th>
+              <th style="text-align:right;">Func.</th>
+              <th style="text-align:right;">Rec.</th>
+              <th style="text-align:right;">Ratio func.</th>
+              <th style="text-align:right;">Citas</th>
+              <th style="text-align:right;">Asistieron</th>
+              <th style="text-align:right;">Compras</th>
+              <th style="text-align:right;">Pendiente</th>
+              <th>Tendencia</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <div id="emptyState" class="state-box">Ingresa la URL de tu Google Sheet arriba para conectar los datos en tiempo real.</div>
+  <div id="errorState" class="state-box error" style="display:none;"><strong>Error al cargar.</strong><br>Verifica que el Sheet esté publicado como CSV con la pestaña correcta.</div>
+
+</div>
+
+<div class="footer">Wahu Cotizaciones · Conectado a Google Sheets · Actualización automática cada 30 min</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const SHEET_KEY = 'wahu_cot_url';
+const TARGET = 20;
+const DAYS_ES = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+const MONTHS_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+// Status classification — values come in UPPERCASE from the Sheet
+const norm = s => (s||'').trim().toUpperCase();
+const matchAny = (s, list) => list.some(x => norm(s).includes(norm(x)));
+
+const STAT = {
+  rechazada:    ['RECHAZADO','RECHAZADA'],
+  noShow:       ['NO SHOW'],
+  cancelada:    ['CITA CANCELADA SIN MOTIVO','CITA CANCELADA TRAS AJUSTE','CITA CANCELADA'],
+  diagRech:     ['DIAGNOSTICO RECHAZADO','DIAGNÓSTICO RECHAZADO'],
+  pendiente:    ['PENDIENTE DE CIERRE','PENDIENTE'],
+  ofertaRech:   ['OFERTA RECHAZADA POR EL CLIENTE','OFERTA RECHAZADA'],
+  compCampana:  ['COMPRADO CAMPANAS','COMPRADO CAMPAÑAS','COMPRADO CAMPAÑA','COMPRADO CAMPANA'],
+  compElement:  ['COMPRADO ELEMENT'],
+  compReferido: ['COMPRADO REFERIDO','TRADE-IN EJECUTADO','TRADE IN EJECUTADO'],
+};
+const isRechazada  = s => matchAny(s, STAT.rechazada);
+const isCita       = s => !isRechazada(s) && norm(s) !== '';
+const isAsistio    = s => matchAny(s, [...STAT.diagRech,...STAT.pendiente,...STAT.ofertaRech,...STAT.compCampana,...STAT.compElement,...STAT.compReferido]);
+const isCompra     = s => matchAny(s, [...STAT.compCampana,...STAT.compElement,...STAT.compReferido]);
+const isNoShow     = s => matchAny(s, [...STAT.noShow,...STAT.cancelada]);
+const isPendiente  = s => matchAny(s, STAT.pendiente);
+const isCompCamp   = s => matchAny(s, STAT.compCampana);
+const isCompRef    = s => matchAny(s, [...STAT.compElement,...STAT.compReferido]);
+
+const STATUS_META = [
+  {key:'compCampana', label:'Comprado campañas', color:'#1D9E75', group:'compra'},
+  {key:'compReferido',label:'Comprado referido / element / trade-in', color:'#5DCAA5', group:'compra'},
+  {key:'pendiente',   label:'Pendiente de cierre', color:'#378ADD', group:'activo'},
+  {key:'ofertaRech',  label:'Oferta rechazada por el cliente', color:'#EF9F27', group:'perdida'},
+  {key:'diagRech',    label:'Diagnóstico rechazado', color:'#F0997B', group:'perdida'},
+  {key:'noShow',      label:'No show', color:'#D85A30', group:'perdida'},
+  {key:'cancelada',   label:'Cita cancelada', color:'#B4B2A9', group:'perdida'},
+  {key:'rechazada',   label:'Rechazada (cotización)', color:'#E24B4A', group:'rechazada'},
+];
+
+let rawData = [];
+let allDays = {};
+let filteredPeriod = 'current';
+let charts = {};
+let tableRows = [];
+
+window.addEventListener('load', () => {
+  const saved = localStorage.getItem(SHEET_KEY) || 'https://script.google.com/macros/s/AKfycbx7wIdO0GJ8bjHovKkbi3JcSfTtnINI02Atj_rqIPgbgkEge-HJSSyU4H_DNLl5nWfF0Q/exec';
+  document.getElementById('sheetUrl').value = saved;
+  if (saved) { loadSheet(); }
+  setInterval(() => loadSheet(true), 30 * 60 * 1000);
+});
+
+
+async function fetchCSV(url) {
+  // url can be either:
+  // 1. A Google Apps Script web app URL (recommended) — direct fetch, no CORS issues
+  // 2. A direct CSV URL — tried with no-cors mode as fallback
+  // Apps Script with 'Anyone' access works with no-cors or jsonp
+  // We use the ?callback= trick to get JSONP which bypasses CORS entirely
+  return new Promise((resolve, reject) => {
+    const cbName = 'wahucb_' + Date.now();
+    const script = document.createElement('script');
+    const timeout = setTimeout(() => {
+      delete window[cbName];
+      document.body.removeChild(script);
+      // Fallback: try direct fetch (works if script is same origin or CORS enabled)
+      fetch(url, { method: 'GET', redirect: 'follow', mode: 'no-cors' })
+        .then(() => reject(new Error('no-cors — sin acceso al contenido')))
+        .catch(e => reject(e));
+    }, 8000);
+
+    window[cbName] = function(data) {
+      clearTimeout(timeout);
+      delete window[cbName];
+      document.body.removeChild(script);
+      if (data && data.csv) resolve(data.csv);
+      else reject(new Error('Respuesta vacía del script'));
+    };
+
+    script.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + cbName;
+    script.onerror = () => {
+      clearTimeout(timeout);
+      delete window[cbName];
+      reject(new Error('Script load error'));
+    };
+    document.body.appendChild(script);
+  });
+}
+
+async function loadSheet(silent=false) {
+  const url = document.getElementById('sheetUrl').value.trim();
+  if (!url) return;
+  localStorage.setItem(SHEET_KEY, url);
+  if (!silent) {
+    const btn = document.getElementById('syncBtn');
+    btn.disabled = true; btn.textContent = '↻ Cargando...';
+  }
+  try {
+    const csv = await fetchCSV(url);
+    rawData = parseCSV(csv);
+    if (!rawData.length) throw new Error('Sin datos');
+    console.log('CSV loaded:', rawData.length, 'rows');
+    console.log('First row keys:', Object.keys(rawData[0]));
+    console.log('First row sample:', rawData[0]);
+    processData();
+    document.getElementById('errorState').style.display = 'none';
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('dash').style.display = 'block';
+    document.getElementById('lastSync').textContent = 'Sincronizado: ' + new Date().toLocaleTimeString('es-MX', {hour:'2-digit',minute:'2-digit'});
+    document.getElementById('configBox').style.borderColor = '#97C459';
+  } catch(e) {
+    if (!silent) {
+      document.getElementById('errorState').style.display = 'block';
+      document.getElementById('emptyState').style.display = 'none';
+    }
+    console.error(e);
+  }
+  if (!silent) {
+    const btn = document.getElementById('syncBtn');
+    btn.disabled = false; btn.textContent = '↻ Sincronizar';
+  }
+}
+
+function parseCSV(text) {
+  const lines = text.trim().split('\n');
+  if (lines.length < 2) return [];
+
+  // Find the real header row — the one that contains 'added' and 'status'
+  let headerIdx = 0;
+  for (let i = 0; i < Math.min(10, lines.length); i++) {
+    const lower = lines[i].toLowerCase();
+    if (lower.includes('added') && lower.includes('status')) {
+      headerIdx = i;
+      break;
+    }
+  }
+
+  const headers = splitCSVLine(lines[headerIdx]);
+  return lines.slice(headerIdx + 1).map(l => {
+    const vals = splitCSVLine(l);
+    const obj = {};
+    headers.forEach((h,i) => obj[h.trim().toLowerCase()] = (vals[i]||'').trim());
+    return obj;
+  }).filter(r => Object.values(r).some(v => v !== '') && r['added']);
+}
+
+function splitCSVLine(line) {
+  const result = []; let cur = ''; let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '"') { inQ = !inQ; }
+    else if (line[i] === ',' && !inQ) { result.push(cur); cur = ''; }
+    else { cur += line[i]; }
+  }
+  result.push(cur);
+  return result;
+}
+
+function getDate(row) {
+  // Column 'added' format: YYYY-MM-DD HH:MM:SS (keys are lowercased)
+  const raw = (row['added'] || '').trim();
+  if (!raw) return null;
+  const parts = raw.split(' ')[0].split('-');
+  if (parts.length < 3) return null;
+  const y = parseInt(parts[0]);
+  const m = parseInt(parts[1]);
+  const d = parseInt(parts[2]);
+  if (!y || !m || !d) return null;
+  return new Date(y, m-1, d);
+}
+
+function getStatus(row) {
+  // Keys are lowercased by parseCSV
+  return (row['status'] || '').trim();
+}
+
+function processData() {
+  allDays = {};
+  rawData.forEach(row => {
+    const dt = getDate(row);
+    if (!dt) return;
+    const key = dt.toISOString().slice(0,10);
+    if (!allDays[key]) allDays[key] = { date: dt, rows: [] };
+    allDays[key].rows.push(row);
+  });
+  buildPeriodBar();
+  render();
+}
+
+function buildPeriodBar() {
+  const dates = Object.keys(allDays).sort();
+  if (!dates.length) return;
+  const now = new Date();
+  const currentMonthKey = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
+
+  // Get unique months
+  const months = [...new Set(dates.map(d => d.slice(0,7)))].sort();
+  const bar = document.getElementById('periodBar');
+  bar.innerHTML = '';
+
+  // "Hoy" button
+  const todayKey = now.toISOString().slice(0,10);
+  if (allDays[todayKey]) {
+    const b = mkPeriodBtn('Hoy', 'today'); bar.appendChild(b);
+    const sep = document.createElement('div'); sep.className = 'period-sep'; bar.appendChild(sep);
+  }
+
+  months.reverse().forEach(m => {
+    const [y, mo] = m.split('-');
+    const label = MONTHS_ES[parseInt(mo)-1] + ' ' + y;
+    bar.appendChild(mkPeriodBtn(label, m));
+  });
+
+  // "Todo" button
+  const sep2 = document.createElement('div'); sep2.className = 'period-sep'; bar.appendChild(sep2);
+  bar.appendChild(mkPeriodBtn('Todo el histórico', 'all'));
+
+  // Default: current month or most recent
+  filteredPeriod = months[0] || 'all';
+  bar.querySelectorAll('.period-btn').forEach(b => b.classList.toggle('active', b.dataset.val === filteredPeriod));
+}
+
+function mkPeriodBtn(label, val) {
+  const b = document.createElement('button');
+  b.className = 'period-btn';
+  b.textContent = label;
+  b.dataset.val = val;
+  b.onclick = () => {
+    filteredPeriod = val;
+    document.querySelectorAll('.period-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    render();
+  };
+  return b;
+}
+
+function getFilteredDays() {
+  const now = new Date();
+  const todayKey = now.toISOString().slice(0,10);
+  return Object.entries(allDays)
+    .filter(([k]) => {
+      if (filteredPeriod === 'all') return true;
+      if (filteredPeriod === 'today') return k === todayKey;
+      return k.startsWith(filteredPeriod);
+    })
+    .sort(([a],[b]) => a.localeCompare(b));
+}
+
+function calcDay(rows) {
+  const statuses = rows.map(r => getStatus(r));
+  const total    = rows.length;
+  const rechazadas = statuses.filter(isRechazada).length;
+  const funcionales = total - rechazadas;
+  const citas    = statuses.filter(isCita).length;
+  const asistio  = statuses.filter(isAsistio).length;
+  const compras  = statuses.filter(isCompra).length;
+  const noshow   = statuses.filter(isNoShow).length;
+  const pendiente= statuses.filter(isPendiente).length;
+  const compCamp = statuses.filter(isCompCamp).length;
+  const compRef  = statuses.filter(isCompRef).length;
+  return {total,rechazadas,funcionales,citas,asistio,compras,noshow,pendiente,compCamp,compRef,statuses};
+}
+
+function render() {
+  const days = getFilteredDays();
+  if (!days.length) return;
+
+  // Aggregate
+  let agg = {total:0,rechazadas:0,funcionales:0,citas:0,asistio:0,compras:0,noshow:0,pendiente:0,compCamp:0,compRef:0};
+  const statusCount = {};
+  const dayStats = [];
+
+  days.forEach(([k, dObj]) => {
+    const s = calcDay(dObj.rows);
+    Object.keys(agg).forEach(x => { if(x in s) agg[x] += s[x]; });
+    s.statuses.forEach(st => { statusCount[st] = (statusCount[st]||0) + 1; });
+    dayStats.push({key:k, date:dObj.date, ...s});
+  });
+
+  // Header
+  const firstDate = days[0][1].date;
+  const lastDate  = days[days.length-1][1].date;
+  document.getElementById('headerSub').textContent =
+    filteredPeriod === 'today' ? 'Hoy · ' + DAYS_ES[firstDate.getDay()] + ' ' + firstDate.getDate() + ' de ' + MONTHS_ES[firstDate.getMonth()] :
+    filteredPeriod === 'all'   ? 'Histórico completo · ' + days.length + ' días' :
+    MONTHS_ES[firstDate.getMonth()] + ' ' + firstDate.getFullYear() + ' · ' + days.length + ' días con datos';
+
+  // KPIs
+  setText('kTotal', agg.total.toLocaleString('es-MX'));
+  setText('kTotalSub', days.length + ' días en el período');
+  setText('kFunc', agg.funcionales.toLocaleString('es-MX'));
+  setText('kFuncSub', pct(agg.funcionales, agg.total) + '% del total');
+  setText('kRech', agg.rechazadas.toLocaleString('es-MX'));
+  setText('kRechSub', pct(agg.rechazadas, agg.total) + '% rechazadas');
+  setText('kCitas', agg.citas.toLocaleString('es-MX'));
+  setText('kCitasSub', pct(agg.citas, agg.funcionales) + '% de funcionales');
+  setText('kCompras', agg.compras.toLocaleString('es-MX'));
+  setText('kComprasSub', pct(agg.compras, agg.asistio) + '% de asistentes');
+  setText('kAsist', agg.asistio.toLocaleString('es-MX'));
+  setText('kNoShow', agg.noshow.toLocaleString('es-MX'));
+  setText('kPend', agg.pendiente.toLocaleString('es-MX'));
+  setText('kCamp', agg.compCamp.toLocaleString('es-MX'));
+  setText('kRef', agg.compRef.toLocaleString('es-MX'));
+
+  // Ratios
+  setRatio('ratioCard1','rPct1','rBar1','rGoal1', pct(agg.funcionales, agg.total));
+  setRatio('ratioCard2','rPct2','rBar2','rGoal2', pct(agg.citas, agg.funcionales));
+  setRatio('ratioCard3','rPct3','rBar3','rGoal3', pct(agg.compras, agg.asistio));
+
+  // Projection (only for current or single month)
+  renderProjection(days, agg, dayStats);
+
+  // Alerts
+  renderAlerts(agg, dayStats);
+
+  // Charts
+  renderCharts(dayStats);
+
+  // Status breakdown
+  renderStatus(statusCount, agg.total);
+
+  // Table
+  tableRows = dayStats;
+  renderTable(tableRows);
+}
+
+function renderProjection(days, agg, dayStats) {
+  const now = new Date();
+  const isCurrent = filteredPeriod !== 'all' && filteredPeriod !== 'today' &&
+    days.some(([k]) => { const d = new Date(k); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); });
+
+  if (!isCurrent || days.length < 3) {
+    document.querySelector('.proj-card').style.display = 'none';
+    return;
+  }
+  document.querySelector('.proj-card').style.display = 'block';
+
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
+  const daysPassed  = now.getDate();
+  const factor      = daysInMonth / daysPassed;
+
+  const projCot  = Math.round(agg.total * factor);
+  const projFunc = Math.round(agg.funcionales * factor);
+  const projComp = Math.round(agg.compras * factor);
+
+  document.getElementById('projTitle').textContent = MONTHS_ES[now.getMonth()] + ' — proyección a fin de mes (día ' + daysPassed + '/' + daysInMonth + ')';
+
+  setProj('pbCot','pnCotCurr','pnCotEst', agg.total, projCot, projCot * 1.2);
+  setProj('pbFunc','pnFuncCurr','pnFuncEst', agg.funcionales, projFunc, projFunc * 1.2);
+  setProj('pbComp','pnCompCurr','pnCompEst', agg.compras, projComp, projComp * 1.2);
+}
+
+function setProj(barId, currId, estId, curr, proj, max) {
+  const pct = Math.min(Math.round(curr/max*100), 100);
+  document.getElementById(barId).style.width = pct + '%';
+  document.getElementById(currId).textContent = curr.toLocaleString('es-MX') + ' actual';
+  document.getElementById(estId).textContent  = '→ ' + proj.toLocaleString('es-MX') + ' estimado';
+}
+
+function renderAlerts(agg, dayStats) {
+  const box = document.getElementById('alertsBox');
+  const alerts = [];
+  const last7 = dayStats.slice(-7);
+  const prev7  = dayStats.slice(-14, -7);
+
+  if (last7.length && prev7.length) {
+    const avgLast = avg(last7.map(d => d.total));
+    const avgPrev = avg(prev7.map(d => d.total));
+    const drop = ((avgPrev - avgLast) / avgPrev * 100);
+    if (drop > 20) alerts.push({type:'alert-red', title:'Caída en cotizaciones últimos 7 días', body:`Promedio de ${Math.round(avgLast)}/día vs ${Math.round(avgPrev)}/día la semana anterior (−${Math.round(drop)}%). Revisar campañas activas.`});
+    else if (drop > 10) alerts.push({type:'alert-amber', title:'Ligera caída en cotizaciones', body:`Promedio de ${Math.round(avgLast)}/día vs ${Math.round(avgPrev)}/día (−${Math.round(drop)}%). Monitorear de cerca.`});
+    else if (drop < -10) alerts.push({type:'alert-green', title:'Cotizaciones en aumento', body:`Promedio de ${Math.round(avgLast)}/día vs ${Math.round(avgPrev)}/día (+${Math.round(-drop)}%). Buen momento.`});
+  }
+
+  const rFunc = pct(agg.funcionales, agg.total);
+  if (rFunc < 15) alerts.push({type:'alert-red', title:`Ratio funcional en ${rFunc}% — por debajo del objetivo`, body:`Objetivo ≥20%. Puede indicar degradación de calidad del tráfico o cambio en criterios de aceptación.`});
+  else if (rFunc < 20) alerts.push({type:'alert-amber', title:`Ratio funcional en ${rFunc}% — cerca del límite`, body:`Objetivo ≥20%. Monitorear si sigue bajando.`});
+
+  if (agg.pendiente > 5) alerts.push({type:'alert-amber', title:`${agg.pendiente} cotizaciones pendientes de cierre`, body:'Estos clientes recibieron oferta y aún no deciden. Momento de hacer follow-up activo.'});
+
+  box.innerHTML = alerts.map(a => `<div class="alert ${a.type}"><div class="alert-dot"></div><div class="alert-body"><p class="at">${a.title}</p><p class="ab">${a.body}</p></div></div>`).join('');
+}
+
+function renderCharts(dayStats) {
+  const labels = dayStats.map(d => d.date.getDate() + '/' + (d.date.getMonth()+1));
+  const GRID = {color:'rgba(0,0,0,0.07)',lineWidth:0.5};
+  const TICK = {color:'#888780',font:{size:10}};
+
+  mkCh('cDiario','bar',{
+    labels,
+    datasets:[
+      {label:'Total',      data:dayStats.map(d=>d.total),     backgroundColor:'#B5D4F4', stack:'s'},
+      {label:'Funcionales',data:dayStats.map(d=>d.funcionales),backgroundColor:'#1D9E75', stack:'s2'},
+      {label:'Rechazadas', data:dayStats.map(d=>d.rechazadas), backgroundColor:'#E24B4A', stack:'s3'},
+    ]
+  },{
+    scales:{x:{grid:GRID,ticks:{...TICK,autoSkip:true,maxTicksLimit:15}},y:{grid:GRID,ticks:TICK}},
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.parsed.y}}}
+  });
+
+  const ratioData = dayStats.map(d => d.total > 0 ? Math.round(d.funcionales/d.total*100) : 0);
+  mkCh('cRatio','line',{
+    labels,
+    datasets:[
+      {label:'Ratio func.',data:ratioData, borderColor:'#1D9E75',borderWidth:1.5,pointRadius:2,pointBackgroundColor:'#1D9E75',fill:true,backgroundColor:'rgba(29,158,117,0.08)',tension:0.3},
+      {label:'Objetivo 20%',data:dayStats.map(()=>20),borderColor:'rgba(239,159,39,0.6)',borderDash:[4,3],borderWidth:1.5,pointRadius:0,fill:false}
+    ]
+  },{
+    scales:{x:{grid:GRID,ticks:{...TICK,autoSkip:true,maxTicksLimit:15}},y:{grid:GRID,suggestedMin:0,suggestedMax:40,ticks:{...TICK,callback:v=>v+'%'}}},
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.parsed.y+'%'}}}
+  });
+}
+
+function renderStatus(statusCount, total) {
+  const ordered = STATUS_META.map(s => {
+    const keys = STAT[s.key] || [s.label];
+    const count = keys.reduce((a,k) => a + (statusCount[k]||0), 0);
+    return {...s, count};
+  }).filter(s => s.count > 0).sort((a,b) => b.count - a.count);
+
+  const max = Math.max(...ordered.map(s => s.count), 1);
+  document.getElementById('statusRows').innerHTML = ordered.map(s => `
+    <div class="status-row">
+      <div class="status-dot" style="background:${s.color};"></div>
+      <span class="status-name">${s.label}</span>
+      <div class="status-bar-wrap"><div class="status-bar" style="width:${Math.round(s.count/max*100)}%;background:${s.color};"></div></div>
+      <span class="status-count">${s.count}</span>
+      <span class="status-pct">${pct(s.count,total)}%</span>
+    </div>`).join('');
+}
+
+function renderTable(rows) {
+  const avgs = rows.map(d => d.total);
+  const globalAvg = avg(avgs);
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = [...rows].reverse().map(d => {
+    const rf = d.total > 0 ? Math.round(d.funcionales/d.total*100) : 0;
+    const pill = rf >= 20 ? 'pill-green' : rf >= 15 ? 'pill-amber' : 'pill-red';
+    const trend = d.total > globalAvg * 1.1 ? '<span class="pill pill-green">Alto</span>' :
+                  d.total < globalAvg * 0.9 ? '<span class="pill pill-red">Bajo</span>' :
+                  '<span class="pill pill-neutral">Normal</span>';
+    return `<tr>
+      <td class="td-day">${DAYS_ES[d.date.getDay()]}</td>
+      <td class="td-date">${d.date.getDate()}/${d.date.getMonth()+1}/${d.date.getFullYear()}</td>
+      <td class="td-num">${d.total}</td>
+      <td class="td-num">${d.funcionales}</td>
+      <td class="td-num">${d.rechazadas}</td>
+      <td style="text-align:right;"><span class="pill ${pill}">${rf}%</span></td>
+      <td class="td-num">${d.citas}</td>
+      <td class="td-num">${d.asistio}</td>
+      <td class="td-num">${d.compras > 0 ? '<span class="pill pill-green">'+d.compras+'</span>' : '—'}</td>
+      <td class="td-num">${d.pendiente > 0 ? '<span class="pill pill-blue">'+d.pendiente+'</span>' : '—'}</td>
+      <td>${trend}</td>
+    </tr>`;
+  }).join('');
+}
+
+function filterTable() {
+  const q = document.getElementById('tableSearch').value.toLowerCase();
+  const rows = document.querySelectorAll('#tableBody tr');
+  rows.forEach(r => { r.style.display = r.textContent.toLowerCase().includes(q) ? '' : 'none'; });
+}
+
+function mkCh(id, type, data, opts) {
+  if (charts[id]) charts[id].destroy();
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  charts[id] = new Chart(ctx, {
+    type, data,
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false},...(opts.plugins||{})}, scales:opts.scales||{} }
+  });
+}
+
+function setRatio(cardId, pctId, barId, goalId, value) {
+  const cls = value >= TARGET ? 'ratio-ok' : value >= TARGET*0.75 ? 'ratio-warn' : 'ratio-bad';
+  const card = document.getElementById(cardId);
+  card.className = 'ratio-card ' + cls;
+  document.getElementById(pctId).textContent = value + '%';
+  document.getElementById(barId).style.width = Math.min(value / TARGET * 100, 100) + '%';
+  document.getElementById(goalId).textContent = value >= TARGET ? 'Objetivo alcanzado ✓' : 'Objetivo ≥20% · faltan ' + (TARGET - value) + ' pp';
+}
+
+function setText(id, v) { const el = document.getElementById(id); if(el) el.textContent = v; }
+function pct(a, b) { return b > 0 ? Math.round(a/b*100) : 0; }
+function avg(arr) { return arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : 0; }
+</script>
+</body>
+</html>
